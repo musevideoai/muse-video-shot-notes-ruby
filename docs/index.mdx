@@ -1,0 +1,92 @@
+---
+title: Check a retake budget by aspect ratio
+description: Use Ruby to catch a missed shot, separate horizontal and vertical costs, and check a spending limit before rendering.
+---
+
+A client needs two vertical teasers and a widescreen product shot. The opening is already approved. With 80 credits left, can you generate the three remaining takes?
+
+The answer depends on one letter in the shot log. This exercise uses the open-source Ruby tool maintained by [Muse Video](https://muse-video.ai/). It reads a local CSV without uploading it or placing a render order. Version 0.1.0 assumes four credits per second for version 2.0 with sound. Confirm the current rate before spending credits.
+
+## 1. Run the tool from source
+
+Use Ruby 2.6 or newer with the csv library. If Ruby reports that it cannot load csv, run `gem install csv`.
+
+```bash
+git clone https://github.com/musevideoai/muse-video-shot-notes-ruby.git
+cd muse-video-shot-notes-ruby
+```
+
+Save this example as `review.csv` in the repository root. Leave the spelling in the last row as shown for the first run.
+
+```csv
+clip_id,status,aspect_ratio,requested_duration_s
+opening,done,16:9,6
+product,planned,16:9,9
+teaser-a,planned,9:16,7
+teaser-b,planed,9:16,5
+```
+
+```bash
+ruby -Ilib muse-shot-budget review.csv
+```
+
+```text
+16:9: 36 credits
+9:16: 28 credits
+Planned: 2 | Skipped: 2
+Estimated: 16s = 64 credits
+```
+
+There should be only one skipped shot. The tool counts rows whose status equals `planned`, ignoring case. A typo looks like a deliberate skip.
+
+## 2. Find the missing take
+
+Run this command in the same directory. It flags any status outside the two labels used by this team.
+
+```bash
+ruby -rcsv -e 'CSV.foreach("review.csv", headers: true) do |row|
+  status = row["status"].to_s.strip.downcase
+  puts [row["clip_id"], status].join(" -> ") unless %w[done planned].include?(status)
+end'
+```
+
+It prints `teaser-b -> planed`. Change that status to `planned` and run the estimator again.
+
+```text
+16:9: 36 credits
+9:16: 48 credits
+Planned: 3 | Skipped: 1
+Estimated: 21s = 84 credits
+```
+
+The missing five seconds cost 20 credits. The corrected plan exceeds the limit by four.
+
+## 3. Check the limit in Ruby
+
+Save the following code as `limit.rb`. It reads the corrected CSV, reports each format and returns exit code 1 when the plan exceeds the limit. This lets a local script pause before a batch is approved.
+
+```ruby
+require_relative "lib/muse_video/shot_notes"
+
+limit = Integer(ARGV.fetch(0, "80"), 10)
+report = File.open("review.csv", "r:bom|utf-8") do |file|
+  MuseVideo::ShotNotes.estimate(file)
+end
+
+report[:credits_by_ratio].each do |ratio, credits|
+  puts [ratio, credits].join(" = ")
+end
+
+remaining = limit - report[:credits]
+puts "Credits left: " + remaining.to_s
+exit(1) if remaining.negative?
+```
+
+Run `ruby limit.rb 80`. The final line is `Credits left: -4`. If the edit allows it, shorten the product shot from nine to eight seconds. The widescreen cost drops to 32 credits, the vertical shots still cost 48, and the script exits successfully with zero credits left.
+
+## When a row fails validation
+
+- Give each take its own clip ID, even when an earlier version is marked done.
+- Enter whole seconds from 4 through 30. A value such as `5s` is rejected.
+- Use one of the six supported ratios: `16:9`, `9:16`, `1:1`, `4:3`, `3:4` or `21:9`.
+- Keep the same number of fields on every row. Wrap notes containing commas in double quotes.
