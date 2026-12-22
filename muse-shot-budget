@@ -1,0 +1,24 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "muse_video/shot_notes"
+
+usage = "Usage: muse-shot-budget <shot-log.csv | ->"
+abort usage unless ARGV.size == 1
+if %w[-h --help].include?(ARGV.first)
+  puts usage
+  exit
+end
+
+begin
+  report = if ARGV.first == "-"
+             MuseVideo::ShotNotes.estimate($stdin)
+           else
+             File.open(ARGV.first, "r:bom|utf-8") { |file| MuseVideo::ShotNotes.estimate(file) }
+           end
+  report[:credits_by_ratio].each { |ratio, credits| puts "#{ratio}: #{credits} credits" }
+  puts "Planned: #{report[:planned]} | Skipped: #{report[:skipped]}"
+  puts "Estimated: #{report[:seconds]}s = #{report[:credits]} credits"
+rescue ArgumentError, CSV::MalformedCSVError, SystemCallError => e
+  abort e.message
+end

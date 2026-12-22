@@ -1,0 +1,4 @@
+clip_id,status,aspect_ratio,requested_duration_s
+intro,done,16:9,5
+demo,planned,16:9,10
+teaser,planned,9:16,5
