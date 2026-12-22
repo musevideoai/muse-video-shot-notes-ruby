@@ -1,0 +1,12 @@
+{
+  "$schema": "https://docs.page/schema.json",
+  "name": "Shot Notes for Ruby",
+  "description": "Audit a CSV shot list by aspect ratio before rendering video.",
+  "theme": { "primary": "#096758", "primaryDark": "#6ee7c6" },
+  "sidebar": [
+    {
+      "group": "Ruby guide",
+      "pages": [{ "title": "Check a retake budget", "href": "/" }]
+    }
+  ]
+}
